@@ -79,6 +79,19 @@ Item {
         }
     }
 
+    Component {
+        id: rests
+
+        Activity {
+            property int rested: 0
+            name: "rest"
+            stay: 200
+            mustSit: true
+            goal: actor => ({ x: 2, y: 2, face: 0, offY: 0, pose: "", kind: "wait" })
+            onEnded: rested++
+        }
+    }
+
     TestCase {
         name: "Engine"
         when: windowShown
@@ -158,6 +171,21 @@ Item {
             verify(a.frame === 2 || a.frame === 3, "posed");
             w.advance(40);
             verify(!a.keen, "ended after its stay");
+        }
+
+        function test_a_stay_can_wait_for_a_seat() {
+            const w = yard();
+            const [a] = people(w, "a");
+            const rest = createTemporaryObject(rests, root);
+            a.place(2, 2);
+            a.begin(rest);
+            w.advance(20);
+            compare(rest.rested, 0, "standing where it waits is not resting");
+            compare(a.until, Infinity, "and draws no stay");
+            a.place(8, 6);
+            a.goal = { x: 8, y: 6, face: 0, offY: 0, pose: "", kind: "chair", seat: true };
+            w.advance(10);
+            verify(rest.rested > 0, "sitting is");
         }
 
         function test_poses_by_frame_length() {

@@ -299,6 +299,7 @@ Methods: `walkTo(x, y)`, `place(x, y)`, `tell(actor, text)`, `reword(line, text)
 | `pose` | a Pose there, instead of the Spot's |
 | `stay` | ms, or `[least, most]`; forever when not set |
 | `mustArrive` | whether the stay waits for getting there |
+| `mustSit` | whether the stay counts only at a seat |
 | `keep` | plans it leaves running |
 
 Signals: `chosen(actor)`, `ended(actor)`.
