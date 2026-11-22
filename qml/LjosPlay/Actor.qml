@@ -45,6 +45,8 @@ Item {
     property real headX: width / 2
     property real headY: 0
     property string bubbleName: ""
+    // Art pixels a second.
+    property real speed: 50
 
     // What it is doing.
     property string plan: ""
@@ -184,6 +186,8 @@ Item {
         stay = null;
         plan = "walk";
         setGoal(spot);
+        if (stopped && tx === spot.x && ty === spot.y)
+            reached(goal);
         return true;
     }
 
@@ -273,11 +277,11 @@ Item {
         if (next < 0)
             return false;
         const nx = next % W, ny = (next - nx) / W;
-        const speed = Math.max(1, Math.round(dt / 20));
+        const stride = Math.max(1, Math.round(dt * speed / 1000));
         const toPx = nx * tile, toPy = ny * tile;
-        px += Math.sign(toPx - px) * Math.min(speed, Math.abs(toPx - px));
-        py += Math.sign(toPy - py) * Math.min(speed, Math.abs(toPy - py));
-        dist += speed;
+        px += Math.sign(toPx - px) * Math.min(stride, Math.abs(toPx - px));
+        py += Math.sign(toPy - py) * Math.min(stride, Math.abs(toPy - py));
+        dist += stride;
         if (px === toPx && py === toPy) {
             tx = nx;
             ty = ny;

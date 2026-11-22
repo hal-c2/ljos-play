@@ -12,6 +12,10 @@ Flickable {
     readonly property Item overlayItem: overlayLayer
     readonly property var world: root
 
+    // What it is called, for screen readers.
+    property string name: "World"
+    // Round the world, where the view is wider or taller.
+    property color backdrop: "transparent"
     property int columns: 20
     property int rows: 15
     property int tile: 16
@@ -527,6 +531,14 @@ Flickable {
 
     // ── The view ──
 
+    Rectangle {
+        parent: root
+        anchors.fill: parent
+        z: -1
+        visible: root.backdrop.a > 0
+        color: root.backdrop
+    }
+
     Item {
         id: stageItem
 
@@ -555,7 +567,10 @@ Flickable {
                 height: root.pixelHeight
                 scale: root.drawScale
                 transformOrigin: Item.TopLeft
+                Accessible.role: Accessible.Pane
+                Accessible.name: root.name
 
+                // Tiles only: what can be activated is a Touchable, which keys reach.
                 TapHandler {
                     onTapped: point => {
                         if (root.ready)

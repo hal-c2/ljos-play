@@ -78,4 +78,5 @@ Item {
         if (model !== null)
             sync(model);
     }
+    Component.onDestruction: if (world?.leave) keep([])
 }

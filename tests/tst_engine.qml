@@ -1,0 +1,263 @@
+import QtQuick
+import QtTest
+import LjosPlay
+
+Item {
+    id: root
+
+    width: 400
+    height: 300
+
+    Component {
+        id: yards
+
+        World {
+            id: yard
+
+            property alias wall: wall
+            property alias crowd: crowd
+            property alias art: art
+            property alias button: button
+            property int wakes: 0
+
+            width: 400
+            height: 300
+            active: false
+            columns: 12
+            rows: 8
+            seed: 5
+            poses: [
+                Pose { name: "dig"; frames: [2, 3]; every: 100 },
+                Pose { name: "nod"; frames: [4, 5]; every: [300, 100] }
+            ]
+
+            Art {
+                id: art
+                z: -1
+                draw: [[0, 0, width, height, "#335533"]]
+            }
+            Thing {
+                id: wall
+                tx: 4
+                rows: 6
+                solid: true
+                Spot { kind: "bench"; tx: 1; ty: 2; face: "left"; pose: "dig"; extra: ({ worth: 7 }) }
+            }
+            Thing {
+                tx: 11
+                ty: 7
+                Touchable {
+                    id: button
+                    name: "Corner"
+                    onActivated: yard.wakes++
+                }
+            }
+            Spot { kind: "chair"; tx: 8; ty: 6; seat: true }
+            Crowd {
+                id: crowd
+                Actor {
+                    id: one
+                    property bool keen: false
+                    walkFrames: [0, 1]
+                    sitFrame: 6
+                    talkFrame: 7
+                    reply: talk => "heard " + talk.text
+                    activities: Activity {
+                        name: "dig"
+                        when: one.keen
+                        spot: "bench"
+                        stay: 1000
+                        onEnded: one.keen = false
+                    }
+                    Sheet {
+                        columns: 2
+                        frame: one.frame
+                        draw: () => [[2, 2, 8, 8, "#ffcc00"]]
+                    }
+                }
+            }
+        }
+    }
+
+    TestCase {
+        name: "Engine"
+        when: windowShown
+
+        SignalSpy {
+            id: paints
+            signalName: "painted"
+        }
+
+        function yard() {
+            return createTemporaryObject(yards, root);
+        }
+
+        function people(world, ...keys) {
+            world.crowd.sync(keys);
+            return keys.map(key => world.actors[key]);
+        }
+
+        function test_tiles_come_from_things_and_spots() {
+            const w = yard();
+            verify(!w.walkable(4, 0) && !w.walkable(4, 5) && w.walkable(4, 6));
+            verify(!w.walkable(8, 6), "a seat is not floor");
+            verify(!w.walkable(-1, 0) && !w.walkable(12, 0));
+            const bench = w.plan().spots.find(s => s.kind === "bench");
+            compare([bench.x, bench.y, bench.face, bench.pose, bench.worth].join(), "5,2,1,dig,7");
+        }
+
+        function test_a_moved_thing_moves_the_tiles_and_the_walks() {
+            const w = yard();
+            const [a] = people(w, "a");
+            a.place(1, 1);
+            a.walkTo(7, 1);
+            w.advance(1);
+            w.wall.tx = 6;
+            w.advance(1);
+            verify(w.walkable(4, 1) && !w.walkable(6, 1));
+            verify(a.path.every(i => w.tiles.grid[i] === 0), "the walk was planned again");
+        }
+
+        function test_paths_go_round_what_is_solid() {
+            const w = yard();
+            const path = w.path(2, 2, 7, 2);
+            verify(path.every(i => w.tiles.grid[i] === 0));
+            compare(path.length, 13);
+            compare(w.path(2, 2, 2, 2).length, 0);
+            compare(w.path(7, 6, 8, 6).length, 1);
+            verify(w.path(7, 6, 9, 6).every(i => i !== 6 * 12 + 8), "round a seat");
+        }
+
+        function test_one_spot_one_actor() {
+            const w = yard();
+            const [a, b] = people(w, "a", "b");
+            a.place(1, 1);
+            b.place(1, 3);
+            a.keen = true;
+            b.keen = true;
+            w.advance(1);
+            compare(a.plan, "dig");
+            verify(a.goal && !b.goal, "the second has none");
+            w.leave(a);
+            w.advance(8);
+            verify(b.goal, "it is free once the first left");
+        }
+
+        function test_an_activity_is_walked_to_posed_and_ended() {
+            const w = yard();
+            const [a] = people(w, "a");
+            a.place(1, 2);
+            a.keen = true;
+            w.advance(1);
+            verify(a.next >= 0, "walks");
+            verify(a.frame <= 1, "a walking frame");
+            for (let i = 0; i < 400 && !a.arrived; i++)
+                w.advance(1);
+            verify(a.arrived);
+            compare(a.dir, 1, "faces as the spot says");
+            verify(a.frame === 2 || a.frame === 3, "posed");
+            w.advance(40);
+            verify(!a.keen, "ended after its stay");
+        }
+
+        function test_poses_by_frame_length() {
+            const w = yard();
+            compare([0, 299, 300, 399, 400].map(t => w.poses[1].frameAt(t)).join(), "4,4,5,5,4");
+        }
+
+        function test_a_talk_is_said_and_answered() {
+            const w = yard();
+            const [a, b] = people(w, "a", "b");
+            a.place(1, 6);
+            b.place(7, 7);
+            a.tell(b, "rain");
+            let said = false, answered = false;
+            for (let i = 0; i < 500 && !answered; i++) {
+                w.advance(1);
+                said = said || a.bubble === "rain" && Math.abs(a.tx - b.tx) + Math.abs(a.ty - b.ty) === 1;
+                answered = b.bubble === "heard rain";
+            }
+            verify(said && answered);
+            w.advance(80);
+            verify(!a.talk && b.heldBy === "" && b.bubble === "");
+        }
+
+        function test_a_speaker_who_leaves_lets_the_listener_go() {
+            const w = yard();
+            const [a, b] = people(w, "a", "b");
+            a.place(6, 7);
+            b.place(7, 7);
+            a.tell("b", "wait");
+            w.advance(1);
+            compare(b.heldBy, "a");
+            w.crowd.sync(["b"]);
+            compare(b.heldBy, "");
+            compare(b.hold, -1);
+        }
+
+        function test_a_crowd_releases_who_is_gone() {
+            const w = yard();
+            const [a] = people(w, "a", "b", "c");
+            a.place(1, 1);
+            a.walkTo(2, 2);
+            compare(w.actorCount, 3);
+            w.crowd.sync(["c"]);
+            compare(w.actorCount, 1);
+            compare(Object.values(w.claims).indexOf("a"), -1);
+            tryCompare(w, "sheetsPending", 0);
+        }
+
+        function test_the_same_seed_is_the_same_world() {
+            const walked = () => {
+                const w = yard();
+                const trace = [];
+                const [a] = people(w, "a");
+                a.place(0, 0);
+                for (let i = 0; i < 5; i++) {
+                    a.walkTo(Math.floor(w.rng() * 12), Math.floor(w.rng() * 8));
+                    w.advance(60);
+                    trace.push(a.px, a.py, a.frame);
+                }
+                return trace.join();
+            };
+            compare(walked(), walked());
+        }
+
+        function test_nothing_repaints_as_it_moves() {
+            const w = yard();
+            const [a] = people(w, "a");
+            a.place(0, 0);
+            tryCompare(w, "sheetsPending", 0);
+            wait(100);
+            paints.clear();
+            paints.target = w.art;
+            a.walkTo(10, 7);
+            w.advance(300);
+            wait(100);
+            compare(paints.count, 0);
+            compare(w.sheetsPending, 0);
+            compare(w.walking, false, "and the clock slows when it stops");
+        }
+
+        function test_zoom_in_and_out() {
+            const w = yard();
+            compare(w.pixelScale, Math.min(392 / 192, 292 / 128));
+            const fit = w.pixelScale;
+            w.zoomBy(2);
+            verify(w.pixelScale > fit);
+            w.zoomBy(0.5);
+            fuzzyCompare(w.pixelScale, fit, 0.6);
+        }
+
+        function test_keys_reach_and_reveal_a_touchable() {
+            const w = yard();
+            w.zoom = 3;
+            wait(50);
+            w.button.forceActiveFocus();
+            verify(w.contentX > 0 && w.contentY > 0, "scrolled to it");
+            keyClick(Qt.Key_Return);
+            keyClick(Qt.Key_Space);
+            compare(w.wakes, 2);
+        }
+    }
+}

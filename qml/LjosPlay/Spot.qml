@@ -29,6 +29,12 @@ Item {
     onTxChanged: world?.changed()
     onTyChanged: world?.changed()
     onKindChanged: world?.changed()
+    onFaceChanged: world?.changed()
+    onOffYChanged: world?.changed()
+    onPoseChanged: world?.changed()
+    onAreaChanged: world?.changed()
+    onSeatChanged: world?.changed()
+    onExtraChanged: world?.changed()
     Component.onCompleted: world?.changed()
     Component.onDestruction: world?.changed?.()
 }
