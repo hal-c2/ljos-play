@@ -23,7 +23,8 @@ Flickable {
     // The clock runs only while the world is shown, active and busy.
     property bool active: Qt.application.state === Qt.ApplicationActive
     property bool busy: true
-    readonly property bool running: visible && active && busy
+    readonly property bool shown: visible && active
+    readonly property bool running: shown && busy
     // Whether the last tick left something moving: the clock is slower when not.
     property bool walking: false
     property real now: 0
@@ -54,13 +55,16 @@ Flickable {
 
     // After every actor has moved. Call stir() in a handler that moved more.
     signal ticked(real dt)
-    // The clock starts again after over five seconds without a tick.
+    // The world is shown again, or the machine woke, over five seconds since
+    // the last tick. It comes before anything that happens from then on.
     signal resumed
     signal tapped(int tx, int ty)
     // A listener let go of this tile.
     signal freed(int index)
     signal sheetPainted
 
+    // As it is shown again, not at the clock's first tick.
+    onShownChanged: if (shown) checkClock()
     clip: true
     contentWidth: Math.max(width, stageItem.width)
     contentHeight: Math.max(height, stageItem.height)
@@ -416,6 +420,14 @@ Flickable {
         stirred = true;
     }
 
+    function checkClock() {
+        const wall = Date.now();
+        const stood = wall - tickedAt > 5000;
+        tickedAt = wall;
+        if (stood)
+            resumed();
+    }
+
     function tick(dt) {
         if (columns <= 0 || rows <= 0)
             return;
@@ -449,10 +461,7 @@ Flickable {
         repeat: true
         running: root.running
         onTriggered: {
-            const wall = Date.now();
-            if (wall - root.tickedAt > 5000)
-                root.resumed();
-            root.tickedAt = wall;
+            root.checkClock();
             root.tick(interval);
         }
     }
