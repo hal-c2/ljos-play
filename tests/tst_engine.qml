@@ -182,6 +182,38 @@ Item {
             verify(!a.talk && b.heldBy === "" && b.bubble === "");
         }
 
+        function test_a_line_takes_new_words() {
+            const w = yard();
+            const [a, b] = people(w, "a", "b");
+            a.place(1, 6);
+            b.place(7, 7);
+            const line = a.tell(b, "…");
+            a.reword(line, "rain");
+            compare(a.queue[0].text, "rain", "while it waits");
+            w.advance(1);
+            a.reword(line, "rain at six");
+            compare(a.talk.text, "rain at six", "as it walks over");
+            for (let i = 0; i < 400 && !a.bubble; i++)
+                w.advance(1);
+            compare(a.bubble, "rain at six");
+            a.reword(line, "rain\n at seven");
+            compare(a.bubble, "rain at seven", "as it says it");
+            a.reword("another", "no");
+            compare(a.talk.text, "rain at seven");
+        }
+
+        function test_a_new_spot_on_floor_replans_no_walk() {
+            const w = yard();
+            const [a] = people(w, "a");
+            a.place(1, 1);
+            a.walkTo(1, 6);
+            w.advance(2);
+            a.path = [2 * 12 + 2, 3 * 12 + 2];
+            w.changed();
+            w.advance(1);
+            compare(a.path.join(), [2 * 12 + 2, 3 * 12 + 2].join(), "the tiles are as they were");
+        }
+
         function test_a_speaker_who_leaves_lets_the_listener_go() {
             const w = yard();
             const [a, b] = people(w, "a", "b");

@@ -170,6 +170,9 @@ its claims, talks and sprites.
 ```js
 ant.tell(beetle, "Rain at seven.")  // walks up, says it, and is answered
 ant.say("Hm.", 1500)                // a bubble where it stands
+
+const line = ant.tell(beetle, "…")  // the words can come later,
+ant.reword(line, "Rain at seven.")  // while it waits, walks or says them
 ```
 
 Set `reply` on an Actor to choose what it answers.
@@ -284,8 +287,8 @@ steps on it), and `area` and `extra` for what you want carried on the goal.
 | `overhead`, `headX`, `headY` | items over its head, and where that is |
 | `manual` | you move it, with `step(ms)` and `show()` |
 
-Methods: `walkTo(x, y)`, `place(x, y)`, `tell(actor, text)`, `say(text, ms)`,
-`begin(activity)`, `decide(force)`. Signal: `reached(goal)`.
+Methods: `walkTo(x, y)`, `place(x, y)`, `tell(actor, text)`, `reword(line, text)`,
+`say(text, ms)`, `begin(activity)`, `decide(force)`. Signal: `reached(goal)`.
 
 ### Activity
 
