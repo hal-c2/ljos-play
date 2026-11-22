@@ -267,6 +267,27 @@ Item {
             tryCompare(w, "sheetsPending", 0);
         }
 
+        function test_a_crowd_drops_the_queued_sheets_of_who_is_gone_at_once() {
+            const w = yard();
+            people(w, "a", "b");
+            verify(w.sheetsPending > 0);
+            w.crowd.sync([]);
+            compare(w.sheetsPending, 0);
+        }
+
+        function test_a_crowd_can_be_synced_again_as_it_lets_go() {
+            const w = yard();
+            people(w, "a", "b", "c");
+            const again = () => {
+                w.actorCountChanged.disconnect(again);
+                w.crowd.sync(["c"]);
+            };
+            w.actorCountChanged.connect(again);
+            w.crowd.sync([]);
+            compare([Object.keys(w.crowd.members), w.crowd.count, w.actorCount], [["c"], 1, 1]);
+            verify(!w.actors.c.gone);
+        }
+
         function test_a_shade_is_darker_below_zero_and_lighter_above() {
             const w = yard();
             compare([w.shade("#808080", -0.5), w.shade("#808080", 0.5), w.shade("#010203", 0)], ["#404040", "#c0c0c0", "#010203"]);
