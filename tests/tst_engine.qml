@@ -267,6 +267,11 @@ Item {
             tryCompare(w, "sheetsPending", 0);
         }
 
+        function test_a_shade_is_darker_below_zero_and_lighter_above() {
+            const w = yard();
+            compare([w.shade("#808080", -0.5), w.shade("#808080", 0.5), w.shade("#010203", 0)], ["#404040", "#c0c0c0", "#010203"]);
+        }
+
         function test_the_same_seed_is_the_same_world() {
             const walked = () => {
                 const w = yard();

@@ -257,7 +257,7 @@ A Flickable of `columns` × `rows` tiles.
 | `spotFor(actor, kind)`, `claim(actor, spot)`, `release(actor)` | who has which tile |
 | `zoomBy(factor)`, `reveal(item)` | the camera |
 | `advance(n)`, `tick(ms)`, `stir()` | the clock; `stir` says a `ticked` handler moved something |
-| `hash(text)`, `random(seed)`, `pick(rng, list)`, `between(rng, low, high)` | helpers |
+| `hash(text)`, `random(seed)`, `pick(rng, list)`, `between(rng, low, high)`, `shade(color, by)` | helpers |
 
 Signals: `tapped(tx, ty)`, `ticked(dt)`, `resumed()`, `freed(index)`, `sheetPainted()`.
 
