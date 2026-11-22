@@ -284,7 +284,7 @@ steps on it), and `area` and `extra` for what you want carried on the goal.
 | `frame`, `dir` | bind a Sheet to these |
 | `plan`, `goal`, `arrived` | what it is doing |
 | `reply` | `(talk) =>` what it answers |
-| `overhead`, `headX`, `headY` | items over its head, and where that is |
+| `overhead`, `headX`, `headY`, `headZ` | items over its head, where that is, and how high among the others' |
 | `manual` | you move it, with `step(ms)` and `show()` |
 
 Methods: `walkTo(x, y)`, `place(x, y)`, `tell(actor, text)`, `reword(line, text)`,
