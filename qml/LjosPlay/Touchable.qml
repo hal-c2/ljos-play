@@ -32,7 +32,10 @@ MouseArea {
     Keys.onReturnPressed: activated()
     Keys.onEnterPressed: activated()
     Keys.onSpacePressed: activated()
-    onEnabledChanged: if (!enabled) focus = false
+    // Hands the focus back to the world rather than setting `focus`, which
+    // would drop a `focus:` binding the user of this gave it. A MouseArea's
+    // `enabled` does not take focus away by itself.
+    onEnabledChanged: if (!enabled && activeFocus) (world ?? parent).forceActiveFocus()
     onActiveFocusChanged: if (activeFocus) world?.reveal(touchable)
 
     Rectangle {

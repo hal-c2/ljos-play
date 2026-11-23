@@ -170,11 +170,17 @@ Item {
     function setGoal(to) {
         const same = goal && to && goal.x === to.x && goal.y === to.y;
         goal = to;
-        // Nowhere to go: the old walk and its tile are dropped, and a step
-        // already under way ends where it was going.
+        // Nowhere to go: the old walk is dropped, and a step already under way
+        // ends where it was going. The actor keeps the tile it stops on, so
+        // nobody else stops there too, or lets go of a claim when it cannot.
         if (!to) {
             path = [];
-            world.release(actor);
+            const at = next >= 0 ? next : tx >= 0 ? ty * world.columns + tx : -1;
+            const here = at >= 0 ? { x: at % world.columns, y: Math.floor(at / world.columns) } : null;
+            if (here && world.free(here, actor))
+                world.claim(actor, here);
+            else
+                world.release(actor);
             return;
         }
         if (tx < 0)

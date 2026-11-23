@@ -9,6 +9,17 @@ Item {
     height: 300
 
     Component {
+        id: touchables
+
+        Touchable {
+            property bool focusIt: false
+
+            focus: focusIt
+            name: "bound"
+        }
+    }
+
+    Component {
         id: yards
 
         World {
@@ -284,9 +295,26 @@ Item {
             compare(w.claims[2 * 12 + 5], undefined, "and the bench let go");
             const stepping = a.next;
             verify(stepping >= 0, "the step under way goes on");
+            compare(w.claims[stepping], a.key, "and keeps the tile it ends on");
             a.keen = false;
             w.advance(10);
             compare(a.ty * 12 + a.tx, stepping, "and ends where it was going");
+            const [c] = people(w, "a", "b", "c").slice(2);
+            verify(c.walkTo(stepping % 12, Math.floor(stepping / 12)));
+            verify(c.goal.y * 12 + c.goal.x !== stepping, "nobody else stops on it");
+        }
+
+        function test_standing_with_nowhere_to_go_keeps_its_tile() {
+            const w = yard();
+            const [a, b] = people(w, "a", "b");
+            const sit = createTemporaryObject(activities, root, { name: "sit", spot: "chair" });
+            b.place(9, 6);
+            b.begin(sit);
+            a.place(1, 2);
+            a.walkTo(1, 2);
+            a.begin(sit);
+            compare(a.goal, null, "the chair is taken");
+            compare(w.claims[2 * 12 + 1], a.key, "it keeps the tile it stands on");
         }
 
         function test_poses_by_frame_length() {
@@ -528,6 +556,19 @@ Item {
             w.forceActiveFocus();
             keyClick(Qt.Key_Tab);
             verify(w.button.activeFocus, "enabled again, Tab reaches it");
+        }
+
+        function test_disabling_a_touchable_keeps_its_focus_binding() {
+            const w = yard();
+            const t = createTemporaryObject(touchables, w.button.parent);
+            t.focusIt = true;
+            verify(t.activeFocus, "the binding gave it focus");
+            t.enabled = false;
+            verify(!t.activeFocus, "disabled, it lets go");
+            t.enabled = true;
+            t.focusIt = false;
+            t.focusIt = true;
+            verify(t.activeFocus, "the binding still gives it focus");
         }
     }
 }
