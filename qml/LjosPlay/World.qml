@@ -42,13 +42,18 @@ Flickable {
     property int seed: 1
     property var rng: random(seed)
 
-    property var actors: ({})
+    // Keyed by whatever a model names them, so with no inherited keys.
+    property var actors: Object.create(null)
     property int actorCount: 0
     property int made: 0
     // tile index → the key of the actor that stops there.
     property var claims: ({})
     property var tiles: null
     property bool stale: true
+    // The floor changed since the walks were last planned. Set by any
+    // compile, also a read between ticks, so no walk keeps a new wall or
+    // misses a way that opened.
+    property bool moved: false
     property list<QtObject> poses
     property real fontScale: 1
 
@@ -233,7 +238,10 @@ Flickable {
             if (spot.seat && inside(spot.x, spot.y))
                 grid[spot.y * W + spot.x] = 2;
         }
-        tiles = { cols: W, rows: H, grid: grid, spots: spots };
+        const next = { cols: W, rows: H, grid: grid, spots: spots };
+        if (tiles && !sameFloor(tiles, next))
+            moved = true;
+        tiles = next;
         stale = false;
         return tiles;
     }
@@ -279,9 +287,13 @@ Flickable {
     }
 
     // A*, four ways, round what is solid and through people. A seat is
-    // entered only as the goal. The tiles to step on, or null.
+    // entered only as the goal. The tiles to step on, or null, as for an
+    // end off the tiles.
     function path(sx, sy, gx, gy) {
         const W = columns, H = rows;
+        const inside = (x, y) => x >= 0 && y >= 0 && x < W && y < H;
+        if (!inside(sx, sy) || !inside(gx, gy))
+            return null;
         const start = sy * W + sx, goal = gy * W + gx;
         if (start === goal)
             return [];
@@ -434,6 +446,7 @@ Flickable {
             if (other.talk && other.talk.to === actor.key)
                 talker.end(other);
             if (other.heldBy === actor.key) {
+                other.face = -1;
                 other.heldBy = "";
                 letGo(other);
             }
@@ -463,14 +476,12 @@ Flickable {
     function tick(dt) {
         if (columns <= 0 || rows <= 0)
             return;
-        if (stale || !tiles) {
-            const before = tiles;
-            compile();
-            // Only walls and seats change a walk, so only they plan it again.
-            if (before && !sameFloor(before, tiles)) {
-                for (const actor of Object.values(actors))
-                    actor.route();
-            }
+        plan();
+        // Only walls and seats change a walk, so only they plan it again.
+        if (moved) {
+            moved = false;
+            for (const actor of Object.values(actors))
+                actor.route();
         }
         now += dt;
         ticks++;

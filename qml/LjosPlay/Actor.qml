@@ -131,7 +131,7 @@ Item {
         let tileAt = activity.at;
         if (activity.wander)
             tileAt = world.nearestFree(Math.floor(world.rng() * world.columns), Math.floor(world.rng() * world.rows), key);
-        if (!tileAt)
+        if (!tileAt || !world.walkable(tileAt[0], tileAt[1]))
             return null;
         const spot = { x: tileAt[0], y: tileAt[1], face: 0, offY: 0, pose: activity.pose, kind: activity.name };
         if (!world.free(spot, actor))
@@ -170,7 +170,20 @@ Item {
     function setGoal(to) {
         const same = goal && to && goal.x === to.x && goal.y === to.y;
         goal = to;
-        if (!to || tx < 0)
+        // Nowhere to go: the old walk is dropped, and a step already under way
+        // ends where it was going. The actor keeps the tile it stops on, so
+        // nobody else stops there too, or lets go of a claim when it cannot.
+        if (!to) {
+            path = [];
+            const at = next >= 0 ? next : tx >= 0 ? ty * world.columns + tx : -1;
+            const here = at >= 0 ? { x: at % world.columns, y: Math.floor(at / world.columns) } : null;
+            if (here && world.free(here, actor))
+                world.claim(actor, here);
+            else
+                world.release(actor);
+            return;
+        }
+        if (tx < 0)
             return;
         if (!same || (path.length === 0 && next < 0 && (tx !== to.x || ty !== to.y)))
             route();
@@ -269,7 +282,8 @@ Item {
     function staying() {
         if (!doing || !goal || stay === null || next >= 0 || path.length)
             return false;
-        if (doing.mustSit && !goal.seat)
+        // Sitting is being on the seat, wherever a stay that need not arrive starts.
+        if (doing.mustSit && !(goal.seat && tx === goal.x && ty === goal.y))
             return false;
         return !doing.mustArrive || (tx === goal.x && ty === goal.y);
     }

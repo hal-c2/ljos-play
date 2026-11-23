@@ -9,6 +9,17 @@ Item {
     height: 300
 
     Component {
+        id: touchables
+
+        Touchable {
+            property bool focusIt: false
+
+            focus: focusIt
+            name: "bound"
+        }
+    }
+
+    Component {
         id: yards
 
         World {
@@ -90,6 +101,18 @@ Item {
             goal: actor => ({ x: 2, y: 2, face: 0, offY: 0, pose: "", kind: "wait" })
             onEnded: rested++
         }
+    }
+
+    Component {
+        id: walls
+
+        Thing { solid: true }
+    }
+
+    Component {
+        id: activities
+
+        Activity {}
     }
 
     TestCase {
@@ -186,6 +209,138 @@ Item {
             a.goal = { x: 8, y: 6, face: 0, offY: 0, pose: "", kind: "chair", seat: true };
             w.advance(10);
             verify(rest.rested > 0, "sitting is");
+        }
+
+        function test_a_path_to_or_from_off_the_tiles_is_none() {
+            const w = yard();
+            compare(w.path(0, 0, 12, 0), null, "not wrapped onto the next row");
+            compare(w.path(0, 0, 0, 8), null, "not past the last row");
+            compare(w.path(-1, 0, 2, 2), null, "nor from off the tiles");
+            compare(w.path(7, 6, 8, 6).length, 1, "a seat is still the goal");
+        }
+
+        function test_a_tile_to_go_to_is_floor() {
+            const w = yard();
+            const [a] = people(w, "a");
+            a.place(1, 1);
+            const into = createTemporaryObject(activities, root, { name: "into", at: [4, 1] });
+            a.begin(into);
+            compare(a.goal, null, "not into the wall");
+            const off = createTemporaryObject(activities, root, { name: "off", at: [0, 8] });
+            a.begin(off);
+            compare(a.goal, null, "nor off the tiles");
+        }
+
+        function test_a_seat_that_was_not_reached_is_no_rest() {
+            const w = yard();
+            const [a] = people(w, "a");
+            const rest = createTemporaryObject(activities, root, { name: "rest", stay: 200, mustSit: true, mustArrive: false, goal: actor => ({ x: 8, y: 6, face: 0, offY: 0, pose: "", kind: "chair", seat: true }) });
+            a.place(2, 2);
+            createTemporaryObject(walls, w.wall.parent, { tx: 7, ty: 5, columns: 3, rows: 3 });
+            a.begin(rest);
+            w.advance(10);
+            verify(a.stopped && (a.tx !== 8 || a.ty !== 6), "it never got there");
+            compare(a.until, Infinity, "and draws no stay");
+        }
+
+        function test_a_crowd_takes_any_key() {
+            const w = yard();
+            const [a, b] = people(w, "constructor", "toString");
+            verify(a && a.isActor && b && b.isActor);
+            compare([w.crowd.count, w.actorCount], [2, 2]);
+            w.crowd.sync(["toString"]);
+            compare([Object.keys(w.crowd.members), w.crowd.count, w.actorCount], [["toString"], 1, 1]);
+        }
+
+        function test_a_wall_read_between_ticks_still_replans_the_walk() {
+            const w = yard();
+            const [a] = people(w, "a");
+            a.place(1, 1);
+            a.walkTo(7, 1);
+            w.advance(1);
+            const on = a.path[a.path.length - 2];
+            const [x, y] = [on % 12, Math.floor(on / 12)];
+            createTemporaryObject(walls, w.wall.parent, { tx: x, ty: y });
+            verify(!w.walkable(x, y), "read before the tick");
+            w.advance(1);
+            verify(a.path.every(i => w.tiles.grid[i] === 0), "the walk was planned again");
+        }
+
+        function test_a_walk_planned_before_the_first_tick_still_replans() {
+            const w = yard();
+            const [a] = people(w, "a");
+            a.place(1, 1);
+            a.walkTo(7, 1);
+            verify(a.path.length > 1, "planned before any tick");
+            const on = a.path[a.path.length - 2];
+            const [x, y] = [on % 12, Math.floor(on / 12)];
+            createTemporaryObject(walls, w.wall.parent, { tx: x, ty: y });
+            w.advance(1);
+            verify(a.path.every(i => w.tiles.grid[i] === 0), "the walk was planned again");
+        }
+
+        function test_a_walk_with_no_way_through_goes_once_the_way_opens() {
+            const w = yard();
+            const [a] = people(w, "a");
+            a.place(1, 1);
+            w.advance(1);
+            const gap = createTemporaryObject(walls, w.wall.parent, { tx: 4, ty: 6, rows: 2 });
+            verify(a.walkTo(7, 1));
+            compare(a.path.length, 0, "no way through");
+            gap.solid = false;
+            w.advance(1);
+            verify(a.path.length > 0 || a.next >= 0, "it walks once the way opens");
+        }
+
+        function test_a_listener_let_go_faces_its_own_way() {
+            const w = yard();
+            const [a, b] = people(w, "a", "b");
+            a.place(6, 7);
+            b.place(7, 7);
+            a.tell("b", "wait");
+            for (let i = 0; i < 20 && b.face < 0; i++)
+                w.advance(1);
+            compare(b.face, 1, "it turned to the speaker");
+            w.crowd.sync(["b"]);
+            compare(b.face, -1);
+        }
+
+        function test_nowhere_to_go_stops_the_old_walk() {
+            const w = yard();
+            const [a, b] = people(w, "a", "b");
+            const sit = createTemporaryObject(activities, root, { name: "sit", spot: "chair" });
+            b.place(9, 6);
+            b.begin(sit);
+            a.place(1, 2);
+            a.keen = true;
+            w.advance(1);
+            verify(a.next >= 0 && a.path.length > 0, "walks to the bench");
+            a.begin(sit);
+            compare(a.goal, null, "the chair is taken");
+            compare(a.path.length, 0, "the old walk is dropped");
+            compare(w.claims[2 * 12 + 5], undefined, "and the bench let go");
+            const stepping = a.next;
+            verify(stepping >= 0, "the step under way goes on");
+            compare(w.claims[stepping], a.key, "and keeps the tile it ends on");
+            a.keen = false;
+            w.advance(10);
+            compare(a.ty * 12 + a.tx, stepping, "and ends where it was going");
+            const [c] = people(w, "a", "b", "c").slice(2);
+            verify(c.walkTo(stepping % 12, Math.floor(stepping / 12)));
+            verify(c.goal.y * 12 + c.goal.x !== stepping, "nobody else stops on it");
+        }
+
+        function test_standing_with_nowhere_to_go_keeps_its_tile() {
+            const w = yard();
+            const [a, b] = people(w, "a", "b");
+            const sit = createTemporaryObject(activities, root, { name: "sit", spot: "chair" });
+            b.place(9, 6);
+            b.begin(sit);
+            a.place(1, 2);
+            a.walkTo(1, 2);
+            a.begin(sit);
+            compare(a.goal, null, "the chair is taken");
+            compare(w.claims[2 * 12 + 1], a.key, "it keeps the tile it stands on");
         }
 
         function test_poses_by_frame_length() {
@@ -405,6 +560,41 @@ Item {
             keyClick(Qt.Key_Return);
             keyClick(Qt.Key_Space);
             compare(w.wakes, 2);
+        }
+
+        // A MouseArea's own `enabled` stops only the mouse; a Touchable's
+        // stops Tab, keys and screen readers too.
+        function test_a_disabled_touchable_is_out_of_reach() {
+            const w = yard();
+            w.button.forceActiveFocus();
+            w.button.enabled = false;
+            verify(!w.button.activeFocus, "it lets go of the focus it had");
+            w.forceActiveFocus();
+            for (let i = 0; i < 3; i++)
+                keyClick(Qt.Key_Tab);
+            verify(!w.button.activeFocus, "Tab passes it by");
+            w.button.forceActiveFocus();
+            keyClick(Qt.Key_Return);
+            keyClick(Qt.Key_Space);
+            w.button.Accessible.pressAction();
+            compare(w.wakes, 0);
+            w.button.enabled = true;
+            w.forceActiveFocus();
+            keyClick(Qt.Key_Tab);
+            verify(w.button.activeFocus, "enabled again, Tab reaches it");
+        }
+
+        function test_disabling_a_touchable_keeps_its_focus_binding() {
+            const w = yard();
+            const t = createTemporaryObject(touchables, w.button.parent);
+            t.focusIt = true;
+            verify(t.activeFocus, "the binding gave it focus");
+            t.enabled = false;
+            verify(!t.activeFocus, "disabled, it lets go");
+            t.enabled = true;
+            t.focusIt = false;
+            t.focusIt = true;
+            verify(t.activeFocus, "the binding still gives it focus");
         }
     }
 }
