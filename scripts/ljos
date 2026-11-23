@@ -1,0 +1,24 @@
+#!/bin/sh
+# Runs Ljós's `ljos` with the arguments given: the one LJOS names, else the
+# one on PATH, else the newer build in a ljos-ui checkout beside this one
+# (../ljos-ui/target/{debug,release}/ljos).
+set -e
+
+if [ -n "$LJOS" ]; then exec "$LJOS" "$@"; fi
+if command -v ljos >/dev/null 2>&1; then exec ljos "$@"; fi
+
+ui="$(cd "$(dirname "$0")/../.." && pwd)/ljos-ui/target"
+newest=""
+for build in "$ui/debug/ljos" "$ui/release/ljos"; do
+	if [ -x "$build" ] && { [ -z "$newest" ] || [ "$build" -nt "$newest" ]; }; then
+		newest="$build"
+	fi
+done
+if [ -n "$newest" ]; then exec "$newest" "$@"; fi
+
+cat >&2 <<EOF
+ljos is not on PATH, LJOS is not set, and there is no build in $ui.
+Put it on PATH with \`mise run install\` in a ljos-ui checkout
+(https://github.com/hal-c2/ljos-ui), or set LJOS to the binary.
+EOF
+exit 127
