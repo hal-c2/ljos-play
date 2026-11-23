@@ -327,12 +327,73 @@ Item {
 
         function test_zoom_in_and_out() {
             const w = yard();
-            compare(w.pixelScale, Math.min(392 / 192, 292 / 128));
+            const ratio = w.devicePixelRatio;
+            compare(w.pixelScale, Math.floor(Math.min(392 / 192, 292 / 128) * ratio) / ratio);
             const fit = w.pixelScale;
             w.zoomBy(2);
             verify(w.pixelScale > fit);
             w.zoomBy(0.5);
             fuzzyCompare(w.pixelScale, fit, 0.6);
+        }
+
+        function test_every_art_pixel_is_whole_device_pixels() {
+            const w = yard();
+            const ratio = w.devicePixelRatio;
+            for (const [width, height] of [[400, 300], [517, 333], [1000, 641], [250, 900]]) {
+                w.width = width;
+                w.height = height;
+                w.zoom = 1;
+                const device = w.pixelScale * ratio;
+                fuzzyCompare(device, Math.round(device), 1e-9, width + "x" + height);
+                verify(w.pixelWidth * w.pixelScale <= width && w.pixelHeight * w.pixelScale <= height, "and it fits");
+                verify(!w.resampled);
+                w.zoomBy(1.25);
+                fuzzyCompare(w.pixelScale * ratio, Math.round(w.pixelScale * ratio), 1e-9, "a zoom too");
+            }
+            // Fits of about a half and nine tenths of a device pixel, at any ratio.
+            w.width = 100;
+            w.height = w.margin + 64 / ratio;
+            w.zoom = 1;
+            verify(w.pixelScale * ratio < 1 && w.resampled, "smaller than a device pixel, it is shrunk smoothly");
+            w.width = 1000;
+            w.height = w.margin + 115 / ratio;
+            w.zoom = 1;
+            const fit = w.pixelScale;
+            verify(fit * ratio > 0.8 && fit * ratio < 1);
+            w.zoomBy(1.25);
+            fuzzyCompare(w.pixelScale * ratio, 1, 1e-9, "zooming in from under a device pixel stops at one");
+            w.zoomBy(1.25);
+            fuzzyCompare(w.pixelScale * ratio, 2, 1e-9);
+            w.zoomBy(0.8);
+            fuzzyCompare(w.pixelScale * ratio, 1, 1e-9, "and out takes the same steps");
+            w.zoomBy(0.8);
+            fuzzyCompare(w.pixelScale, fit, 1e-9);
+        }
+
+        function test_a_top_scale_under_a_device_pixel_still_shows() {
+            const w = yard();
+            w.maxScale = 0.5 / w.devicePixelRatio;
+            verify(w.topScale > 0 && w.pixelScale > 0, "never a zero scale");
+            verify(isFinite(w.drawScale) && w.drawScale > 0);
+            verify(w.pixelScale <= w.maxScale, "and never over the top scale");
+            w.zoomBy(1.25);
+            verify(w.pixelScale <= w.maxScale);
+        }
+
+        function test_the_stage_stays_on_device_pixels_while_scrolled() {
+            const w = yard();
+            w.stageName = "stage";
+            w.zoom = 3;
+            wait(50);
+            const stage = findChild(w, "stage");
+            const ratio = w.devicePixelRatio;
+            for (const at of [0, 10.3, 17.77, 0.4]) {
+                w.contentX = at;
+                w.contentY = at / 2;
+                const p = stage.mapToItem(w, 0, 0);
+                fuzzyCompare(p.x * ratio, Math.round(p.x * ratio), 1e-6, "x at " + at);
+                fuzzyCompare(p.y * ratio, Math.round(p.y * ratio), 1e-6, "y at " + at);
+            }
         }
 
         function test_keys_reach_and_reveal_a_touchable() {
