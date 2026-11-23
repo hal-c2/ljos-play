@@ -15,7 +15,8 @@ Item {
     }
     property var model: null
     property string role: "id"
-    property var members: ({})
+    // Keyed by the model's keys, so with no inherited keys such as "constructor".
+    property var members: Object.create(null)
     property int count: 0
     property bool built: false
 
@@ -28,7 +29,7 @@ Item {
 
     // Lets go of whoever is not in `entries`.
     function keep(entries) {
-        const wanted = {};
+        const wanted = Object.create(null);
         for (const entry of list(entries))
             wanted[keyOf(entry)] = true;
         const left = [];
