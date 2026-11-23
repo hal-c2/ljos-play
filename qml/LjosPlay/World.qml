@@ -99,9 +99,14 @@ Flickable {
     readonly property real drawScale: Math.ceil(pixelScale * devicePixelRatio - 0.001) / devicePixelRatio
     readonly property bool resampled: drawScale - pixelScale > 0.001
 
+    function onDevicePixel(at) {
+        return Math.round(at * devicePixelRatio) / devicePixelRatio;
+    }
+
     function snapScale(wanted) {
         const ratio = devicePixelRatio;
-        const scale = Math.max(minScale, Math.min(maxScale, wanted));
+        // The top scale wins over the fit, as it does over a zoom.
+        const scale = Math.min(maxScale, Math.max(minScale, wanted));
         const device = Math.floor(scale * ratio + 0.001);
         const cap = Math.floor(maxScale * ratio + 0.001);
         return device >= 1 && cap >= 1 ? Math.min(device, cap) / ratio : scale;
@@ -118,7 +123,7 @@ Flickable {
             const step = Math.round(next * ratio);
             next = (factor > 1 ? Math.max(step, shown + 1) : Math.min(step, shown - 1)) / ratio;
         }
-        zoom = Math.max(minScale, Math.min(maxScale, next)) / fitScale;
+        zoom = Math.min(maxScale, Math.max(minScale, next)) / fitScale;
     }
 
     // Scrolls just enough to show `item`.
@@ -586,8 +591,9 @@ Flickable {
 
         objectName: root.stageName
         opacity: root.ready ? 1 : 0
-        x: Math.max(0, Math.round((root.width - width) / 2 * root.devicePixelRatio) / root.devicePixelRatio)
-        y: Math.max(0, Math.round((root.height - height) / 2 * root.devicePixelRatio) / root.devicePixelRatio)
+        // On a whole device pixel of the view, also while a scroll is between them.
+        x: root.onDevicePixel(Math.max(0, (root.width - width) / 2)) + root.contentX - root.onDevicePixel(root.contentX)
+        y: root.onDevicePixel(Math.max(0, (root.height - height) / 2)) + root.contentY - root.onDevicePixel(root.contentY)
         width: root.pixelWidth * root.pixelScale
         height: root.pixelHeight * root.pixelScale
 

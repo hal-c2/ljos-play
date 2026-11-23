@@ -476,6 +476,25 @@ Item {
             w.maxScale = 0.5 / w.devicePixelRatio;
             verify(w.topScale > 0 && w.pixelScale > 0, "never a zero scale");
             verify(isFinite(w.drawScale) && w.drawScale > 0);
+            verify(w.pixelScale <= w.maxScale, "and never over the top scale");
+            w.zoomBy(1.25);
+            verify(w.pixelScale <= w.maxScale);
+        }
+
+        function test_the_stage_stays_on_device_pixels_while_scrolled() {
+            const w = yard();
+            w.stageName = "stage";
+            w.zoom = 3;
+            wait(50);
+            const stage = findChild(w, "stage");
+            const ratio = w.devicePixelRatio;
+            for (const at of [0, 10.3, 17.77, 0.4]) {
+                w.contentX = at;
+                w.contentY = at / 2;
+                const p = stage.mapToItem(w, 0, 0);
+                fuzzyCompare(p.x * ratio, Math.round(p.x * ratio), 1e-6, "x at " + at);
+                fuzzyCompare(p.y * ratio, Math.round(p.y * ratio), 1e-6, "y at " + at);
+            }
         }
 
         function test_keys_reach_and_reveal_a_touchable() {
