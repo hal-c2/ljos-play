@@ -327,12 +327,33 @@ Item {
 
         function test_zoom_in_and_out() {
             const w = yard();
-            compare(w.pixelScale, Math.min(392 / 192, 292 / 128));
+            const ratio = w.devicePixelRatio;
+            compare(w.pixelScale, Math.floor(Math.min(392 / 192, 292 / 128) * ratio) / ratio);
             const fit = w.pixelScale;
             w.zoomBy(2);
             verify(w.pixelScale > fit);
             w.zoomBy(0.5);
             fuzzyCompare(w.pixelScale, fit, 0.6);
+        }
+
+        function test_every_art_pixel_is_whole_device_pixels() {
+            const w = yard();
+            const ratio = w.devicePixelRatio;
+            for (const [width, height] of [[400, 300], [517, 333], [1000, 641], [250, 900]]) {
+                w.width = width;
+                w.height = height;
+                w.zoom = 1;
+                const device = w.pixelScale * ratio;
+                fuzzyCompare(device, Math.round(device), 1e-9, width + "x" + height);
+                verify(w.pixelWidth * w.pixelScale <= width && w.pixelHeight * w.pixelScale <= height, "and it fits");
+                verify(!w.resampled);
+                w.zoomBy(1.25);
+                fuzzyCompare(w.pixelScale * ratio, Math.round(w.pixelScale * ratio), 1e-9, "a zoom too");
+            }
+            w.width = 100;
+            w.height = 60;
+            w.zoom = 1;
+            verify(w.pixelScale * ratio < 1 && w.resampled, "smaller than a device pixel, it is shrunk smoothly");
         }
 
         function test_keys_reach_and_reveal_a_touchable() {
