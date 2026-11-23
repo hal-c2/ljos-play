@@ -102,8 +102,10 @@ cd my-world
 qml6 -I qml Main.qml
 ```
 
-On Ljós the last line is `ljos run --project . Main.qml`. Edit `Main.qml`. If
-you paste the world above into it instead, it runs the same way.
+On Ljós the last line is `ljos run --project . Main.qml`. With
+[the tasks](#on-ljós), `(cd ljos-play && mise run new ../my-world)` does the
+copying, and prints the command that opens it. Edit `Main.qml`. If you paste the
+world above into it instead, it runs the same way.
 
 ## Run an example
 
@@ -113,12 +115,41 @@ From this repository:
 qml6 -I qml examples/snail-post/Main.qml
 ```
 
-or `ljos run --project . examples/snail-post/Main.qml`.
+or `mise run run snail-post` on [Ljós](#on-ljós).
 
 - [snail-post](examples/snail-post/Main.qml) lives by itself: snails carry
   letters, nap and gossip. It shows Crowds, sprite sheets, poses and talks.
 - [dewlight](examples/dewlight/Main.qml) is played: keep the glowcaps lit with
   taps, the arrow keys, or Tab and Enter.
+
+## On Ljós
+
+[Ljós](https://github.com/hal-c2/ljos-ui) runs the same QML without Qt, and
+its `ljos` tool opens, draws, checks and tests it. The [mise](https://mise.jdx.dev)
+tasks here run it:
+
+| Task | What it does |
+| --- | --- |
+| `mise run run [world]` | Opens a world in a window: `first`, `snail-post` (the default), `dewlight`, `starter`, or a `.qml` file here. `--watch` applies every save to the running world. |
+| `mise run render [world]` | Draws it to `out/<world>.png` without a window; with no world, every example and the starter. `--settle <ms>` lets more of its time pass first. |
+| `mise run test` | Runs the tests on Ljós's virtual clock. `mise run test -- --filter First` runs one case. |
+| `mise run check` | Compiles everything and runs Ljós's lints. |
+| `mise run new <dir>` | Starts your own world in a new directory: the starter, with the engine beside it. |
+
+The tasks use the `ljos` that `LJOS` names, else the one on `PATH`, else the
+newer build in a ljos-ui checkout beside this one (`../ljos-ui/target/debug`
+or `release`). To get one, in a clone of ljos-ui:
+
+```sh
+mise run install   # puts ljos on PATH
+```
+
+or `cargo build -p ljos_cli` there and leave the checkout beside this one.
+
+An agent can watch and drive a world while it runs:
+`mise run run dewlight --headless --mcp inspect,input` serves it to MCP clients
+on this machine, and prints where. `inspect` reads, `input` taps and presses
+keys; see `ljos run --help` for the rest.
 
 ## How to
 
@@ -333,4 +364,4 @@ QT_QPA_PLATFORM=offscreen "$(qmake6 -query QT_INSTALL_BINS)/qmltestrunner" -impo
 ```
 
 It asks Qt 6 where its runner is: a plain `qmltestrunner` is Qt 5's on many
-systems, and fails without saying why. On Ljós it is `ljos test --import qml tests`.
+systems, and fails without saying why. On Ljós it is `mise run test`.

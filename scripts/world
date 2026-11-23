@@ -1,0 +1,9 @@
+#!/bin/sh
+# Prints the entry file of a world named on the command line: an example's
+# name (`first`), a directory with a Main.qml (`starter`), or a .qml file.
+world="${1%/}"
+for entry in "examples/$world/Main.qml" "$world/Main.qml" "$world"; do
+	case "$entry" in *.qml) [ -f "$entry" ] && { echo "$entry"; exit 0; } ;; esac
+done
+echo "No world called $1: name an example ($(ls examples | paste -sd " ")), starter, or a .qml file" >&2
+exit 1

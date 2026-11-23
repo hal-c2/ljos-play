@@ -1,0 +1,62 @@
+# Tasks for Ljós Play on Ljós (https://github.com/hal-c2/ljos-ui). Each runs
+# scripts/ljos: the `ljos` LJOS names, else the one on PATH, else the newer
+# build in a ljos-ui checkout beside this one. `mise tasks` lists them.
+
+[tasks.run]
+description = "Open a world in a window: an example, the starter, or a QML file"
+usage = '''
+arg "[world]" default="snail-post" help="first, snail-post, dewlight, starter, or a .qml file in this repository"
+flag "--watch" help="Apply every save to the running world"
+flag "--headless" help="Open no window; with --mcp an agent sees it"
+flag "--mcp <caps>" help="Serve it to an agent with these capabilities, such as inspect,input"
+'''
+run = '''
+entry="$(scripts/world "$usage_world")"
+set -- run --project . "$entry"
+[ "$usage_watch" = true ] && set -- "$@" --watch
+[ "$usage_headless" = true ] && set -- "$@" --headless
+[ -n "$usage_mcp" ] && set -- "$@" "--mcp=$usage_mcp"
+exec scripts/ljos "$@"
+'''
+
+[tasks.test]
+description = "Run the tests on Ljós's virtual clock; `mise run test -- --filter Case` runs one case"
+run = "scripts/ljos test --import qml tests"
+
+[tasks.check]
+description = "Compile the engine, examples, starter and tests, and lint them"
+run = "scripts/ljos check ."
+
+[tasks.render]
+description = "Draw a world to out/<world>.png without a window; every example and the starter without a world"
+usage = '''
+arg "[world]" help="first, snail-post, dewlight, starter, or a .qml file in this repository"
+flag "--settle <ms>" default="1500" help="Milliseconds of the world's time to let pass first"
+'''
+run = '''
+mkdir -p out
+if [ -n "$usage_world" ]; then set -- "$usage_world"; else set -- examples/*/ starter; fi
+for world in "$@"; do
+  entry="$(scripts/world "$world")"
+  # An example's or the starter's Main.qml is named for its directory, any other file
+  # (a Main.qml at the top of the repository too) for itself.
+  dir="$(dirname "$entry")"
+  if [ "$(basename "$entry")" = Main.qml ] && [ "$dir" != . ]; then name="$(basename "$dir")"; else name="$(basename "$entry" .qml)"; fi
+  scripts/ljos render . --entry "$entry" --settle "$usage_settle" --out "out/$name.png" >/dev/null
+  echo "out/$name.png"
+done
+'''
+
+[tasks.new]
+description = "Start your own world in a new directory: the starter with the engine beside it"
+usage = 'arg "<dir>" help="Where, from the directory you ran mise in"'
+run = '''
+case "$usage_dir" in /*) dest="$usage_dir" ;; *) dest="${MISE_ORIGINAL_CWD:-$PWD}/$usage_dir" ;; esac
+if [ -e "$dest" ]; then echo "$dest is already there" >&2; exit 1; fi
+mkdir -p "$dest"
+cp starter/Main.qml "$dest/"
+cp -r qml "$dest/"
+# Single-quotes a path for the printed command, an apostrophe in it included.
+q() { printf "'%s'" "$(printf '%s' "$1" | sed "s/'/'\\\\''/g")"; }
+echo "Made $dest. Open it with: $(q "$PWD/scripts/ljos") run --project $(q "$dest") $(q "$dest/Main.qml")"
+'''
