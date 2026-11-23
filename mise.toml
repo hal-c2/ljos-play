@@ -52,11 +52,21 @@ description = "Start your own world in a new directory: the starter with the eng
 usage = 'arg "<dir>" help="Where, from the directory you ran mise in"'
 run = '''
 case "$usage_dir" in /*) dest="$usage_dir" ;; *) dest="${MISE_ORIGINAL_CWD:-$PWD}/$usage_dir" ;; esac
-if [ -e "$dest" ]; then echo "$dest is already there" >&2; exit 1; fi
+if [ -e "$dest" ]; then printf '%s is already there\n' "$dest" >&2; exit 1; fi
 mkdir -p "$dest"
 cp starter/Main.qml "$dest/"
 cp -r qml "$dest/"
-# Single-quotes a path for the printed command, an apostrophe in it included.
-q() { printf "'%s'" "$(printf '%s' "$1" | sed "s/'/'\\\\''/g")"; }
-echo "Made $dest. Open it with: $(q "$PWD/scripts/ljos") run --project $(q "$dest") $(q "$dest/Main.qml")"
+# Single-quotes a path for the printed command exactly as it is: each apostrophe
+# becomes '\'', and a newline stays inside the quotes.
+q() {
+  rest=$1 quoted=
+  while :; do
+    case $rest in
+      *\'*) quoted="$quoted${rest%%\'*}'\\''"; rest=${rest#*\'} ;;
+      *) break ;;
+    esac
+  done
+  printf "'%s'" "$quoted$rest"
+}
+printf 'Made %s. Open it with: %s run --project %s %s\n' "$dest" "$(q "$PWD/scripts/ljos")" "$(q "$dest")" "$(q "$dest/Main.qml")"
 '''
