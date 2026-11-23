@@ -266,6 +266,32 @@ Item {
             verify(a.path.every(i => w.tiles.grid[i] === 0), "the walk was planned again");
         }
 
+        function test_a_walk_planned_before_the_first_tick_still_replans() {
+            const w = yard();
+            const [a] = people(w, "a");
+            a.place(1, 1);
+            a.walkTo(7, 1);
+            verify(a.path.length > 1, "planned before any tick");
+            const on = a.path[a.path.length - 2];
+            const [x, y] = [on % 12, Math.floor(on / 12)];
+            createTemporaryObject(walls, w.wall.parent, { tx: x, ty: y });
+            w.advance(1);
+            verify(a.path.every(i => w.tiles.grid[i] === 0), "the walk was planned again");
+        }
+
+        function test_a_walk_with_no_way_through_goes_once_the_way_opens() {
+            const w = yard();
+            const [a] = people(w, "a");
+            a.place(1, 1);
+            w.advance(1);
+            const gap = createTemporaryObject(walls, w.wall.parent, { tx: 4, ty: 6, rows: 2 });
+            verify(a.walkTo(7, 1));
+            compare(a.path.length, 0, "no way through");
+            gap.solid = false;
+            w.advance(1);
+            verify(a.path.length > 0 || a.next >= 0, "it walks once the way opens");
+        }
+
         function test_a_listener_let_go_faces_its_own_way() {
             const w = yard();
             const [a, b] = people(w, "a", "b");

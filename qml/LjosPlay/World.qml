@@ -50,9 +50,10 @@ Flickable {
     property var claims: ({})
     property var tiles: null
     property bool stale: true
-    // The tiles the walks were last planned on: a read between ticks
-    // compiles `tiles` too, and must not keep a walk through a new wall.
-    property var routed: null
+    // The floor changed since the walks were last planned. Set by any
+    // compile, also a read between ticks, so no walk keeps a new wall or
+    // misses a way that opened.
+    property bool moved: false
     property list<QtObject> poses
     property real fontScale: 1
 
@@ -237,7 +238,10 @@ Flickable {
             if (spot.seat && inside(spot.x, spot.y))
                 grid[spot.y * W + spot.x] = 2;
         }
-        tiles = { cols: W, rows: H, grid: grid, spots: spots };
+        const next = { cols: W, rows: H, grid: grid, spots: spots };
+        if (tiles && !sameFloor(tiles, next))
+            moved = true;
+        tiles = next;
         stale = false;
         return tiles;
     }
@@ -472,10 +476,10 @@ Flickable {
     function tick(dt) {
         if (columns <= 0 || rows <= 0)
             return;
-        const before = routed;
-        routed = plan();
+        plan();
         // Only walls and seats change a walk, so only they plan it again.
-        if (before && before !== routed && !sameFloor(before, routed)) {
+        if (moved) {
+            moved = false;
             for (const actor of Object.values(actors))
                 actor.route();
         }
