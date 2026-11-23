@@ -99,7 +99,8 @@ Flickable {
         const ratio = devicePixelRatio;
         const scale = Math.max(minScale, Math.min(maxScale, wanted));
         const device = Math.floor(scale * ratio + 0.001);
-        return device >= 1 ? Math.min(device, Math.floor(maxScale * ratio + 0.001)) / ratio : scale;
+        const cap = Math.floor(maxScale * ratio + 0.001);
+        return device >= 1 && cap >= 1 ? Math.min(device, cap) / ratio : scale;
     }
 
     // Zooms from the scale shown, at least one device pixel a step, so in and
@@ -108,7 +109,8 @@ Flickable {
         const ratio = devicePixelRatio;
         let next = pixelScale * factor;
         if (next * ratio >= 1) {
-            const shown = Math.round(pixelScale * ratio);
+            // From under one device pixel, in goes to one and out stays under.
+            const shown = factor > 1 ? Math.floor(pixelScale * ratio + 0.001) : Math.ceil(pixelScale * ratio - 0.001);
             const step = Math.round(next * ratio);
             next = (factor > 1 ? Math.max(step, shown + 1) : Math.min(step, shown - 1)) / ratio;
         }

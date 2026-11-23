@@ -350,10 +350,31 @@ Item {
                 w.zoomBy(1.25);
                 fuzzyCompare(w.pixelScale * ratio, Math.round(w.pixelScale * ratio), 1e-9, "a zoom too");
             }
+            // Fits of about a half and nine tenths of a device pixel, at any ratio.
             w.width = 100;
-            w.height = 60;
+            w.height = w.margin + 64 / ratio;
             w.zoom = 1;
             verify(w.pixelScale * ratio < 1 && w.resampled, "smaller than a device pixel, it is shrunk smoothly");
+            w.width = 1000;
+            w.height = w.margin + 115 / ratio;
+            w.zoom = 1;
+            const fit = w.pixelScale;
+            verify(fit * ratio > 0.8 && fit * ratio < 1);
+            w.zoomBy(1.25);
+            fuzzyCompare(w.pixelScale * ratio, 1, 1e-9, "zooming in from under a device pixel stops at one");
+            w.zoomBy(1.25);
+            fuzzyCompare(w.pixelScale * ratio, 2, 1e-9);
+            w.zoomBy(0.8);
+            fuzzyCompare(w.pixelScale * ratio, 1, 1e-9, "and out takes the same steps");
+            w.zoomBy(0.8);
+            fuzzyCompare(w.pixelScale, fit, 1e-9);
+        }
+
+        function test_a_top_scale_under_a_device_pixel_still_shows() {
+            const w = yard();
+            w.maxScale = 0.5 / w.devicePixelRatio;
+            verify(w.topScale > 0 && w.pixelScale > 0, "never a zero scale");
+            verify(isFinite(w.drawScale) && w.drawScale > 0);
         }
 
         function test_keys_reach_and_reveal_a_touchable() {
