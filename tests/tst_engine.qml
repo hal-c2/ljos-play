@@ -488,5 +488,27 @@ Item {
             keyClick(Qt.Key_Space);
             compare(w.wakes, 2);
         }
+
+        // A MouseArea's own `enabled` stops only the mouse; a Touchable's
+        // stops Tab, keys and screen readers too.
+        function test_a_disabled_touchable_is_out_of_reach() {
+            const w = yard();
+            w.button.forceActiveFocus();
+            w.button.enabled = false;
+            verify(!w.button.activeFocus, "it lets go of the focus it had");
+            w.forceActiveFocus();
+            for (let i = 0; i < 3; i++)
+                keyClick(Qt.Key_Tab);
+            verify(!w.button.activeFocus, "Tab passes it by");
+            w.button.forceActiveFocus();
+            keyClick(Qt.Key_Return);
+            keyClick(Qt.Key_Space);
+            w.button.Accessible.pressAction();
+            compare(w.wakes, 0);
+            w.button.enabled = true;
+            w.forceActiveFocus();
+            keyClick(Qt.Key_Tab);
+            verify(w.button.activeFocus, "enabled again, Tab reaches it");
+        }
     }
 }
