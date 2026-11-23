@@ -102,8 +102,9 @@ cd my-world
 qml6 -I qml Main.qml
 ```
 
-On Ljós the last line is `ljos run --project . Main.qml`, and
-`mise run new ../my-world` does all four. Edit `Main.qml`. If you paste the
+On Ljós the last line is `ljos run --project . Main.qml`. With
+[the tasks](#on-ljós), `(cd ljos-play && mise run new ../my-world)` does the
+copying, and prints the command that opens it. Edit `Main.qml`. If you paste the
 world above into it instead, it runs the same way.
 
 ## Run an example
