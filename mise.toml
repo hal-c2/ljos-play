@@ -38,8 +38,10 @@ mkdir -p out
 if [ -n "$usage_world" ]; then set -- "$usage_world"; else set -- examples/*/ starter; fi
 for world in "$@"; do
   entry="$(scripts/world "$world")"
-  # An example's or the starter's Main.qml is named for its directory, any other file for itself.
-  if [ "$(basename "$entry")" = Main.qml ]; then name="$(basename "$(dirname "$entry")")"; else name="$(basename "$entry" .qml)"; fi
+  # An example's or the starter's Main.qml is named for its directory, any other file
+  # (a Main.qml at the top of the repository too) for itself.
+  dir="$(dirname "$entry")"
+  if [ "$(basename "$entry")" = Main.qml ] && [ "$dir" != . ]; then name="$(basename "$dir")"; else name="$(basename "$entry" .qml)"; fi
   scripts/ljos render . --entry "$entry" --settle "$usage_settle" --out "out/$name.png" >/dev/null
   echo "out/$name.png"
 done
@@ -54,5 +56,7 @@ if [ -e "$dest" ]; then echo "$dest is already there" >&2; exit 1; fi
 mkdir -p "$dest"
 cp starter/Main.qml "$dest/"
 cp -r qml "$dest/"
-echo "Made $dest. Open it with: '$PWD/scripts/ljos' run --project '$dest' '$dest/Main.qml'"
+# Single-quotes a path for the printed command, an apostrophe in it included.
+q() { printf "'%s'" "$(printf '%s' "$1" | sed "s/'/'\\\\''/g")"; }
+echo "Made $dest. Open it with: $(q "$PWD/scripts/ljos") run --project $(q "$dest") $(q "$dest/Main.qml")"
 '''
