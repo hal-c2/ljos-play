@@ -27,7 +27,16 @@ Flickable {
     // The clock runs only while the world is shown, active and busy.
     property bool active: Qt.application.state === Qt.ApplicationActive
     property bool busy: true
-    readonly property bool shown: visible && active
+    // The window that draws the world. A compositor that shows none of it
+    // (covered, or on another workspace) sends it no frame callbacks and Qt
+    // draws it no more frames, though it stays visible and active; the
+    // clock holds still until one is drawn again. One with no frameSwapped
+    // (Ljós's) leaves the clock to `active`.
+    property QtObject frames: Window.window
+    readonly property bool watchesFrames: frames !== null && typeof frames.frameSwapped === "function" && typeof frames.update === "function"
+    // Whether the window draws frames: false once one asked for has not come.
+    property bool drawn: true
+    readonly property bool shown: visible && active && (drawn || !watchesFrames)
     readonly property bool running: shown && busy
     // Whether the last tick left something moving: the clock is slower when not.
     property bool walking: false
@@ -508,6 +517,54 @@ Flickable {
             root.checkClock();
             root.tick(interval);
         }
+    }
+
+    // ── Whether frames are drawn ──
+
+    // A frame was drawn since the last look; one was asked for and has not come.
+    property bool framed: false
+    property bool askedFrame: false
+
+    onFramesChanged: {
+        drawn = true;
+        framed = false;
+        askedFrame = false;
+    }
+
+    // Once a second: a second with no frame asks for one, and a second more
+    // with none means the window is not drawn. A still world asks for one
+    // frame every other second, a moving one for none.
+    function lookForFrames() {
+        if (framed) {
+            framed = false;
+            return;
+        }
+        if (askedFrame)
+            drawn = false;
+        askedFrame = true;
+        frames.update();
+    }
+
+    function frameDrawn() {
+        framed = true;
+        askedFrame = false;
+        drawn = true;
+    }
+
+    // Only the first frame of each second is seen.
+    Connections {
+        target: root.watchesFrames && !root.framed ? root.frames : null
+        ignoreUnknownSignals: true
+        function onFrameSwapped() {
+            root.frameDrawn();
+        }
+    }
+
+    Timer {
+        interval: 1000
+        repeat: true
+        running: root.watchesFrames && root.visible && root.active && root.busy
+        onTriggered: root.lookForFrames()
     }
 
     // ── Sheets are painted a few a frame ──

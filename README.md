@@ -253,6 +253,9 @@ Use `world.rng()` instead of `Math.random()` and `world.now` instead of
 - Nothing ticks or repaints while the world is hidden or the application is
   inactive. When it is shown again after five seconds or more, `resumed`
   comes before anything else, to catch up in.
+- On Qt, the clock also holds still while its window draws no frames: on
+  Wayland and macOS, a window that is covered or on another workspace. A
+  still world asks for one frame every other second to tell.
 - The clock ticks every 40 ms while someone moves and every 200 ms when not.
 - Sheets are painted a few a frame and then only moved.
 - `tx` and `ty` on an Actor are where it starts. Move it afterwards with
@@ -272,6 +275,7 @@ A Flickable of `columns` × `rows` tiles.
 | `seed`, `rng()` | the world's randomness |
 | `name`, `backdrop` | for screen readers; the colour round the world |
 | `active`, `busy` | whether the clock may run, and whether it needs to |
+| `frames`, `drawn` | the window whose frames the clock follows; whether they are drawn |
 | `now`, `ticks`, `bob` | its time in ms; its ticks; 0 or 1, to animate by |
 | `poses` | the `Pose`s by which Actors stand |
 | `zoom`, `margin`, `maxScale` | the camera; 1 fits. `pixelScale` is what is shown |
